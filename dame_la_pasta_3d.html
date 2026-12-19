@@ -1,0 +1,1915 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dame la Pasta 3D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@500;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --brand-blue-dark: #001f6b;
+            --brand-blue: #0044cc;
+            --brand-cyan: #00d4ff;
+            --brand-gold: #ffd000;
+            --brand-gold-dark: #d98a00;
+            --bg-deep: #02081c;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        input {
+            user-select: text;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Montserrat', sans-serif;
+            background-color: var(--bg-deep);
+            color: #ffffff;
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .font-display {
+            font-family: 'Anton', sans-serif;
+            letter-spacing: 0.04em;
+        }
+
+        /* Escenario 3D de plató con luces volumétricas y rejilla */
+        .studio-bg {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background: radial-gradient(circle at 50% 18%, #0a2d8f 0%, #041242 54%, #010514 100%);
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .spotlight {
+            position: absolute;
+            top: -20%;
+            width: 38vw;
+            height: 145vh;
+            transform-origin: top center;
+            filter: blur(32px);
+            opacity: 0.25;
+            pointer-events: none;
+        }
+
+        .spot-left {
+            left: -8%;
+            background: linear-gradient(180deg, var(--brand-cyan) 0%, transparent 78%);
+            animation: swayLeft 10s ease-in-out infinite alternate;
+        }
+
+        .spot-right {
+            right: -8%;
+            background: linear-gradient(180deg, var(--brand-gold) 0%, transparent 78%);
+            animation: swayRight 12s ease-in-out infinite alternate;
+        }
+
+        .spot-center {
+            left: 31%;
+            width: 38vw;
+            background: linear-gradient(180deg, rgba(0, 212, 255, 0.55) 0%, transparent 72%);
+            opacity: 0.16;
+            animation: pulseCenter 7s ease-in-out infinite alternate;
+        }
+
+        @keyframes swayLeft {
+            0% { transform: rotate(-16deg); }
+            100% { transform: rotate(10deg); }
+        }
+
+        @keyframes swayRight {
+            0% { transform: rotate(16deg); }
+            100% { transform: rotate(-10deg); }
+        }
+
+        @keyframes pulseCenter {
+            0% { opacity: 0.10; transform: scaleX(0.92); }
+            100% { opacity: 0.22; transform: scaleX(1.12); }
+        }
+
+        .studio-floor {
+            position: fixed;
+            bottom: -14vh;
+            left: -50%;
+            width: 200%;
+            height: 52vh;
+            z-index: 0;
+            pointer-events: none;
+            transform-origin: top center;
+            transform: perspective(650px) rotateX(68deg);
+            background-image:
+                linear-gradient(rgba(0, 212, 255, 0.28) 2px, transparent 2px),
+                linear-gradient(90deg, rgba(255, 208, 0, 0.18) 2px, transparent 2px);
+            background-size: 64px 64px;
+            mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 1) 35%, rgba(0, 0, 0, 0.3) 100%);
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 1) 35%, rgba(0, 0, 0, 0.3) 100%);
+            animation: floorScroll 14s linear infinite;
+        }
+
+        @keyframes floorScroll {
+            0% { background-position: center 0px; }
+            100% { background-position: center 64px; }
+        }
+
+        /* Billetes dorados flotantes en 3D */
+        .floating-bills {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            perspective: 900px;
+            overflow: hidden;
+        }
+
+        .bg-bill {
+            position: absolute;
+            width: 74px;
+            height: 38px;
+            border-radius: 6px;
+            background: linear-gradient(135deg, rgba(255, 208, 0, 0.26), rgba(217, 138, 0, 0.34));
+            border: 1.5px solid rgba(255, 234, 112, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 900;
+            color: #ffe55c;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+            animation: floatBill linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes floatBill {
+            0% { transform: translateY(110vh) rotateX(0deg) rotateY(0deg) rotateZ(-10deg); opacity: 0; }
+            12% { opacity: 0.65; }
+            88% { opacity: 0.65; }
+            100% { transform: translateY(-15vh) rotateX(360deg) rotateY(240deg) rotateZ(20deg); opacity: 0; }
+        }
+
+        /* Canvas de confeti por encima del escenario y sin bloquear clics */
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 60;
+        }
+
+        .ui-layer {
+            position: relative;
+            z-index: 10;
+            pointer-events: auto;
+        }
+
+        /* Logo 3D DAME LA PASTA */
+        .logo-3d-wrapper {
+            position: relative;
+            display: inline-block;
+            perspective: 900px;
+            padding-top: 28px;
+        }
+
+        .logo-bill {
+            position: absolute;
+            top: 0;
+            right: 8%;
+            width: 96px;
+            height: 50px;
+            background: linear-gradient(135deg, #38bdf8 0%, #0284c7 60%, #0369a1 100%);
+            border: 3px solid #002b80;
+            border-radius: 6px;
+            transform: rotate(-14deg) translateZ(-10px);
+            box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1;
+            animation: billPeek 3.5s ease-in-out infinite alternate;
+            pointer-events: none;
+        }
+
+        .logo-bill-circle {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: #003599;
+            border: 2px solid #7dd3fc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        @keyframes billPeek {
+            0% { transform: rotate(-16deg) translateY(6px); }
+            100% { transform: rotate(-9deg) translateY(-6px); }
+        }
+
+        .logo-pill {
+            position: relative;
+            z-index: 2;
+            display: inline-flex;
+            align-items: baseline;
+            justify-content: center;
+            gap: 0.25rem;
+            padding: 0.65rem 2.2rem;
+            border-radius: 9999px;
+            background: linear-gradient(180deg, #0052e0 0%, #0033a0 55%, #001d66 100%);
+            border: 4px solid #38bdf8;
+            box-shadow:
+                0 0 0 3px #002570,
+                0 12px 0 #00164d,
+                0 22px 40px rgba(0, 0, 0, 0.7),
+                0 0 35px rgba(0, 212, 255, 0.45);
+            transform: rotateX(8deg);
+            transition: transform 0.3s ease;
+        }
+
+        .logo-pill:hover {
+            transform: rotateX(0deg) scale(1.03);
+        }
+
+        .logo-text-big {
+            font-family: 'Anton', sans-serif;
+            font-size: clamp(2.1rem, 7vw, 4.2rem);
+            line-height: 1;
+            background: linear-gradient(180deg, #fff3a1 0%, #ffd000 50%, #e69500 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 3px 0 rgba(0, 20, 70, 0.95));
+        }
+
+        .logo-text-la {
+            font-family: 'Anton', sans-serif;
+            font-size: clamp(1.2rem, 3.8vw, 2.2rem);
+            line-height: 1;
+            color: #fb923c;
+            filter: drop-shadow(0 2px 0 rgba(0, 20, 70, 0.95));
+            margin: 0 0.15rem;
+        }
+
+        /* Paneles y botones 3D */
+        .panel-glass {
+            background: rgba(3, 18, 66, 0.84);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 2px solid rgba(0, 212, 255, 0.35);
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        }
+
+        .btn-3d {
+            transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+            text-transform: uppercase;
+            font-weight: 900;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+
+        .btn-3d:active {
+            transform: translateY(3px) scale(0.97);
+        }
+
+        .btn-gold {
+            background: linear-gradient(180deg, #ffe55c 0%, #ffd000 55%, #d98a00 100%);
+            color: #001852;
+            border: 2px solid #fff7c2;
+            box-shadow: 0 6px 0 #995c00, 0 14px 28px rgba(255, 208, 0, 0.38);
+        }
+        .btn-gold:hover { filter: brightness(1.08); transform: translateY(-2px); }
+        .btn-gold:active { box-shadow: 0 2px 0 #995c00; }
+
+        .btn-blue {
+            background: linear-gradient(180deg, #0077ff 0%, #0044cc 65%, #002a80 100%);
+            color: #ffffff;
+            border: 2px solid #38bdf8;
+            box-shadow: 0 6px 0 #001952, 0 12px 24px rgba(0, 119, 255, 0.35);
+        }
+        .btn-blue:hover { filter: brightness(1.12); transform: translateY(-2px); }
+        .btn-blue:active { box-shadow: 0 2px 0 #001952; }
+
+        .btn-green {
+            background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+            color: #022c22;
+            border: 2px solid #a7f3d0;
+            box-shadow: 0 5px 0 #064e3b;
+        }
+        .btn-green:hover { filter: brightness(1.08); }
+
+        .btn-red {
+            background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+            color: #ffffff;
+            border: 2px solid #fecdd3;
+            box-shadow: 0 5px 0 #881337;
+        }
+        .btn-red:hover { filter: brightness(1.08); }
+
+        /* Tablero Jeopardy 3D */
+        .jeopardy-grid {
+            perspective: 1200px;
+        }
+
+        .cat-header {
+            background: linear-gradient(180deg, #0038a8 0%, #001e66 100%);
+            border: 2px solid #38bdf8;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+        }
+
+        .tile-perspective {
+            perspective: 900px;
+            height: 76px;
+        }
+
+        @media (min-width: 640px) {
+            .tile-perspective {
+                height: 92px;
+            }
+        }
+
+        .tile-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s;
+            cursor: pointer;
+        }
+
+        .tile-perspective:not(.used):hover .tile-inner {
+            transform: translateZ(14px) rotateX(8deg) scale(1.04);
+        }
+
+        .tile-perspective.used .tile-inner {
+            transform: rotateY(180deg);
+            cursor: default;
+        }
+
+        .tile-face {
+            position: absolute;
+            inset: 0;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .tile-front {
+            background: linear-gradient(155deg, #0052e0 0%, #002b8a 60%, #001852 100%);
+            border: 2.5px solid #ffd000;
+            box-shadow: 0 6px 0 #00113d, 0 10px 22px rgba(0, 0, 0, 0.55), inset 0 2px 8px rgba(0, 212, 255, 0.25);
+        }
+
+        .tile-front span {
+            font-family: 'Anton', sans-serif;
+            font-size: clamp(1.6rem, 4vw, 2.5rem);
+            background: linear-gradient(180deg, #fff5a8 0%, #ffd000 55%, #e68a00 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.75));
+        }
+
+        .tile-back {
+            transform: rotateY(180deg);
+            background: rgba(2, 12, 40, 0.65);
+            border: 2px dashed rgba(148, 163, 184, 0.25);
+            color: rgba(148, 163, 184, 0.45);
+            font-weight: 800;
+            font-size: 0.8rem;
+            letter-spacing: 0.1em;
+        }
+
+        /* Modales 3D */
+        .modal-backdrop {
+            background: rgba(1, 5, 22, 0.86);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            pointer-events: auto;
+        }
+
+        .card-3d-scene {
+            perspective: 1400px;
+        }
+
+        .card-3d-object {
+            position: relative;
+            width: 100%;
+            transform-style: preserve-3d;
+            transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+            animation: cardPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes cardPopIn {
+            0% { opacity: 0; transform: scale(0.75) rotateX(-28deg) translateY(40px); }
+            100% { opacity: 1; transform: scale(1) rotateX(0deg) translateY(0); }
+        }
+
+        @keyframes cardSwap3D {
+            0% { transform: perspective(1400px) rotateY(0deg) scale(1); opacity: 1; }
+            45% { transform: perspective(1400px) rotateY(90deg) scale(0.92); opacity: 0.35; }
+            55% { transform: perspective(1400px) rotateY(-90deg) scale(0.92); opacity: 0.35; }
+            100% { transform: perspective(1400px) rotateY(0deg) scale(1); opacity: 1; }
+        }
+
+        .card-swap-anim {
+            animation: cardSwap3D 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        @keyframes countPop {
+            0% { transform: scale(0.4); opacity: 0; }
+            40% { transform: scale(1.25); opacity: 1; }
+            85% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+
+        .countdown-flash {
+            animation: countPop 0.85s ease-out forwards;
+        }
+
+        @keyframes shakeHard {
+            0%, 100% { transform: translateX(0); }
+            15% { transform: translateX(-12px); }
+            30% { transform: translateX(12px); }
+            45% { transform: translateX(-8px); }
+            60% { transform: translateX(8px); }
+            75% { transform: translateX(-4px); }
+            90% { transform: translateX(4px); }
+        }
+
+        .shake-error {
+            animation: shakeHard 0.5s ease-in-out;
+        }
+
+        .podium-block {
+            transform-style: preserve-3d;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 18px 36px rgba(0, 0, 0, 0.7);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Fondo de plató 3D -->
+    <div class="studio-bg">
+        <div class="spotlight spot-left"></div>
+        <div class="spotlight spot-right"></div>
+        <div class="spotlight spot-center"></div>
+    </div>
+    <div class="studio-floor"></div>
+    <div id="floating-bills" class="floating-bills"></div>
+
+    <!-- Canvas de confeti por encima -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Barra superior -->
+    <header class="ui-layer w-full max-w-6xl mx-auto px-4 pt-3 pb-1 flex flex-wrap items-center justify-between gap-2 z-20">
+        <div class="flex items-center gap-2 cursor-pointer" onclick="confirmReturnHome()">
+            <span class="text-xl sm:text-2xl">💵</span>
+            <span class="font-display text-lg sm:text-2xl text-yellow-400 tracking-wider drop-shadow">DAME LA <span class="text-cyan-300">PASTA</span></span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-shuffle-board" type="button" onclick="shuffleBoard()" class="hidden btn-3d bg-blue-900/80 hover:bg-blue-800 border border-cyan-400/50 text-cyan-200 text-xs px-3 py-2 rounded-xl">
+                🎲 Barajar tablero
+            </button>
+            <button id="btn-restart-home" type="button" onclick="resetToHome()" class="hidden btn-3d bg-blue-900/80 hover:bg-blue-800 border border-slate-400/50 text-slate-200 text-xs px-3 py-2 rounded-xl">
+                ↺ Reiniciar
+            </button>
+            <button id="btn-end-early" type="button" onclick="showPodium()" class="hidden btn-3d bg-blue-900/80 hover:bg-blue-800 border border-cyan-400/50 text-cyan-200 text-xs px-3 py-2 rounded-xl">
+                🏆 Finalizar partida
+            </button>
+            <button type="button" onclick="openRulesModal()" class="btn-3d bg-blue-900/80 hover:bg-blue-800 border border-yellow-400/50 text-yellow-300 text-xs px-3 py-2 rounded-xl">
+                📜 Reglas del juego
+            </button>
+            <button id="btn-audio" type="button" onclick="toggleAudio()" title="Silenciar / Activar Audio" class="panel-glass w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-base sm:text-lg cursor-pointer hover:border-yellow-400">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- PANTALLA 1: INICIO -->
+    <main id="screen-start" class="ui-layer flex-1 w-full max-w-3xl mx-auto px-4 py-6 flex flex-col items-center justify-center text-center">
+        <div class="logo-3d-wrapper mb-4">
+            <div class="logo-bill">
+                <div class="logo-bill-circle">🤑</div>
+            </div>
+            <div class="logo-pill">
+                <span class="logo-text-big">DAME</span>
+                <span class="logo-text-la">LA</span>
+                <span class="logo-text-big">PASTA</span>
+            </div>
+        </div>
+
+        <p class="text-cyan-200 font-bold tracking-widest text-xs sm:text-sm uppercase mb-6 drop-shadow">
+            Edición Concurso 3D • 3 Categorías • 15 Casillas
+        </p>
+
+        <div class="panel-glass w-full max-w-xl rounded-3xl p-5 sm:p-7 mb-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 class="font-display text-xl sm:text-2xl text-yellow-400 tracking-wide">JUGADORES</h2>
+                <div class="flex items-center gap-1.5 bg-black/40 p-1 rounded-xl border border-white/10">
+                    <button type="button" onclick="setPlayerCount(2)" id="pc-2" class="pc-btn px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer">2</button>
+                    <button type="button" onclick="setPlayerCount(3)" id="pc-3" class="pc-btn px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer">3</button>
+                    <button type="button" onclick="setPlayerCount(4)" id="pc-4" class="pc-btn px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer">4</button>
+                </div>
+            </div>
+
+            <div id="player-inputs" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-2"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-4">
+            <button type="button" onclick="openRulesModal()" class="btn-3d btn-blue text-base sm:text-lg px-7 py-3.5 rounded-2xl">
+                📜 REGLAS DEL JUEGO
+            </button>
+            <button type="button" id="btn-start-game" onclick="startGame()" class="btn-3d btn-gold text-xl sm:text-2xl px-10 py-3.5 rounded-2xl">
+                ¡EMPEZAR!
+            </button>
+        </div>
+    </main>
+
+    <!-- PANTALLA 2: TABLERO PRINCIPAL 3D -->
+    <main id="screen-board" class="hidden ui-layer flex-1 w-full max-w-6xl mx-auto px-3 sm:px-5 py-3 flex flex-col gap-4">
+        <section id="scoreboard" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3"></section>
+
+        <div class="flex items-center justify-between px-2 text-xs sm:text-sm font-bold text-cyan-200">
+            <span id="remaining-label">Casillas restantes: 15 / 15</span>
+            <span class="text-yellow-300 hidden sm:inline">Elige categoría y puntuación de izquierda a derecha</span>
+        </div>
+
+        <section class="jeopardy-grid grid grid-cols-3 gap-2.5 sm:gap-4 pb-6" id="jeopardy-board"></section>
+    </main>
+
+    <!-- PANTALLA 3: PODIO FINAL 3D -->
+    <main id="screen-podium" class="hidden ui-layer flex-1 w-full max-w-4xl mx-auto px-4 py-6 flex flex-col items-center justify-center text-center">
+        <div class="text-5xl sm:text-6xl mb-2">👑</div>
+        <h2 class="font-display text-4xl sm:text-6xl text-yellow-400 drop-shadow-[0_4px_0_rgba(0,0,0,0.8)] mb-2">
+            ¡TENEMOS GANADOR!
+        </h2>
+        <p id="winner-subtitle" class="text-cyan-200 text-base sm:text-lg font-bold mb-8"></p>
+
+        <div id="podium-stage" class="w-full max-w-2xl flex items-end justify-center gap-3 sm:gap-5 mb-8 px-2"></div>
+        <div id="podium-extra" class="mb-8 text-sm text-gray-300 font-bold"></div>
+
+        <button type="button" onclick="resetToHome()" class="btn-3d btn-gold text-xl px-10 py-4 rounded-2xl">
+            🔄 JUGAR OTRA VEZ
+        </button>
+    </main>
+
+    <!-- MODAL 3D: REGLAS DEL JUEGO -->
+    <div id="modal-rules" class="hidden fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4">
+        <div class="panel-glass w-full max-w-xl rounded-3xl p-6 sm:p-8 border-yellow-400/70 max-h-[90vh] overflow-y-auto card-3d-object">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-display text-3xl text-yellow-400 tracking-wide">📜 REGLAS DEL JUEGO</h3>
+                <button type="button" onclick="closeRulesModal()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-red-500/80 text-white font-black transition cursor-pointer">✕</button>
+            </div>
+
+            <div class="space-y-4 text-sm sm:text-base text-gray-100 leading-relaxed">
+                <div class="bg-blue-950/70 p-4 rounded-2xl border border-cyan-400/30">
+                    <h4 class="font-black text-cyan-300 uppercase text-xs tracking-wider mb-1">🎯 Objetivo y Categorías</h4>
+                    <p>Hay <strong>3 categorías</strong> (<em>EL COPIÓN, NOTAS MUSICALES y CULTURA GENERAL</em>) y <strong>5 puntuaciones</strong>: <span class="text-yellow-300 font-bold">200, 400, 600, 800 y 1000</span>. Gana quien consiga más puntos.</p>
+                </div>
+
+                <div class="bg-blue-950/70 p-4 rounded-2xl border border-cyan-400/30">
+                    <h4 class="font-black text-cyan-300 uppercase text-xs tracking-wider mb-1">🕹️ Mecánica</h4>
+                    <ul class="list-disc pl-5 space-y-1.5 text-sm">
+                        <li>De izquierda a derecha, se eligen categoría y puntos. A más puntos, mayor dificultad.</li>
+                        <li>Cada casilla se juega una sola vez y queda marcada como usada.</li>
+                        <li>Se dice <strong>"3, 2, 1, ¡YA!"</strong> y quien quiera responder pone la mano en la mesa.</li>
+                        <li>Si acierta se suman los puntos; si falla se restan los puntos.</li>
+                    </ul>
+                </div>
+
+                <div class="bg-red-950/60 p-4 rounded-2xl border border-red-400/40">
+                    <h4 class="font-black text-red-300 uppercase text-xs tracking-wider mb-1">⚠️ Castigos</h4>
+                    <ul class="list-disc pl-5 space-y-1 text-sm">
+                        <li>Poner la mano en la mesa <strong>antes del "YA"</strong>: <strong class="text-red-300">-100 puntos</strong>.</li>
+                        <li>Toda falta de respeto: <strong class="text-red-300">-200 puntos</strong>.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <button type="button" onclick="closeRulesModal()" class="btn-3d btn-gold w-full mt-6 py-3 rounded-xl text-lg">
+                ¡ENTENDIDO!
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL 3D: PREGUNTA / RETO -->
+    <div id="modal-question" class="hidden fixed inset-0 modal-backdrop z-40 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+        <div class="card-3d-scene w-full max-w-2xl my-auto">
+            <div id="question-card" class="card-3d-object panel-glass rounded-3xl p-5 sm:p-8 border-yellow-400/80 relative overflow-hidden">
+
+                <div id="countdown-overlay" class="hidden absolute inset-0 bg-blue-950/92 z-30 flex items-center justify-center">
+                    <div id="countdown-text" class="font-display text-8xl sm:text-9xl text-yellow-400 drop-shadow-[0_6px_0_rgba(0,0,0,0.9)]">3</div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span id="mq-category" class="px-3.5 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/60 text-cyan-200 text-xs sm:text-sm font-black uppercase tracking-wider">
+                            EL COPIÓN
+                        </span>
+                        <span id="mq-year-badge" class="hidden px-3 py-1 rounded-full bg-amber-400/25 border border-amber-300 text-amber-200 text-xs sm:text-sm font-black tracking-wider">
+                            CANCIÓN DEL 2024
+                        </span>
+                        <span id="mq-option-badge" class="px-2.5 py-1 rounded-full bg-white/10 border border-white/20 text-yellow-200 text-[11px] font-bold">
+                            Opción 1 / 4
+                        </span>
+                    </div>
+                    <span id="mq-points" class="font-display text-2xl sm:text-3xl text-yellow-400 drop-shadow">
+                        200 PTS
+                    </span>
+                </div>
+
+                <div class="bg-blue-950/75 border-2 border-cyan-400/35 rounded-2xl p-5 sm:p-7 text-center mb-4 shadow-inner">
+                    <p id="mq-prompt" class="text-lg sm:text-2xl font-extrabold leading-snug text-white"></p>
+
+                    <!-- Reproductor misterioso sin revelar nombre ni artista -->
+                    <div id="mq-music-player" class="hidden mt-4 bg-black/45 border border-cyan-400/40 rounded-2xl p-3.5 text-left space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="mq-audio-play-btn" onclick="toggleSongPreview()" class="btn-3d btn-gold text-xs px-4 py-2 rounded-xl inline-flex items-center gap-1.5">
+                                    ▶ Reproducir
+                                </button>
+                                <button type="button" id="mq-play-melody" onclick="playMysteryMelody()" class="btn-3d btn-blue text-xs px-3 py-2 rounded-xl inline-flex items-center gap-1">
+                                    🎹 Synth
+                                </button>
+                            </div>
+                            <span id="mq-popularity-tag" class="text-[11px] font-extrabold text-amber-300 uppercase tracking-wider">
+                                🎧 Escucha y adivina
+                            </span>
+                        </div>
+
+                        <div id="mq-audio-status" class="text-[11px] font-bold text-cyan-200">
+                            Audio misterioso listo — título y artista ocultos hasta revelar.
+                        </div>
+
+                        <div class="flex items-center gap-3">
+                            <span id="mq-audio-time" class="text-[11px] font-mono text-gray-300 shrink-0">0:00 / 0:30</span>
+                            <input id="mq-audio-seek" type="range" min="0" max="100" value="0" oninput="seekSongPreview(this.value)" class="w-full accent-yellow-400 cursor-pointer">
+                            <span class="text-xs text-cyan-200 shrink-0">🔊</span>
+                            <input id="mq-audio-vol" type="range" min="0" max="1" step="0.05" value="0.85" oninput="setSongVolume(this.value)" class="w-20 accent-cyan-400 cursor-pointer" title="Volumen">
+                        </div>
+                    </div>
+
+                    <!-- Respuesta oculta hasta pulsar Revelar respuesta -->
+                    <div id="mq-answer-box" class="hidden mt-5 pt-4 border-t border-cyan-400/30">
+                        <div class="text-[10px] uppercase tracking-widest text-yellow-300 font-black mb-1">Respuesta</div>
+                        <div id="mq-answer-text" class="text-base sm:text-xl font-black text-emerald-300"></div>
+                    </div>
+                </div>
+
+                <!-- Cambiar pregunta, Tema iTunes y Editor rápido -->
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 mb-3">
+                    <button type="button" onclick="swapQuestion()" class="sm:col-span-2 btn-3d bg-gradient-to-b from-purple-500 to-indigo-700 hover:brightness-110 text-white border-2 border-purple-300/80 shadow-[0_5px_0_#2e1065] py-2.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2">
+                        🔄 Cambiar pregunta
+                    </button>
+                    <button type="button" id="btn-itunes-track" onclick="loadDynamicItunesTrack()" class="btn-3d bg-gradient-to-b from-cyan-500 to-blue-700 hover:brightness-110 text-white border border-cyan-200/80 shadow-[0_5px_0_#0c4a6e] py-2.5 px-3 rounded-xl text-xs sm:text-sm">
+                        🎧 Tema iTunes
+                    </button>
+                    <button type="button" onclick="toggleCustomEditor()" class="btn-3d bg-slate-800 hover:bg-slate-700 text-cyan-200 border border-cyan-400/40 py-2.5 px-3 rounded-xl text-xs sm:text-sm">
+                        ✎ Editar / Añadir
+                    </button>
+                </div>
+
+                <!-- Panel del editor rápido -->
+                <div id="mq-editor-panel" class="hidden mb-4 bg-blue-950/90 border border-yellow-400/50 rounded-2xl p-4 space-y-2.5">
+                    <div class="text-xs font-black uppercase tracking-wider text-yellow-300">Personalizar pregunta de esta casilla (se guarda automáticamente)</div>
+                    <input id="editor-prompt" type="text" placeholder="Escribe la pregunta o reto..." class="w-full bg-black/40 border border-cyan-400/40 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-yellow-400">
+                    <input id="editor-answer" type="text" placeholder="Escribe la respuesta..." class="w-full bg-black/40 border border-cyan-400/40 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-yellow-400">
+                    <div class="flex flex-wrap gap-2 justify-end pt-1">
+                        <button type="button" onclick="saveCustomQuestion('add')" class="btn-3d btn-green text-[11px] px-3.5 py-2 rounded-lg">＋ Añadir nueva opción</button>
+                        <button type="button" onclick="saveCustomQuestion('edit')" class="btn-3d btn-gold text-[11px] px-3.5 py-2 rounded-lg">💾 Sobrescribir actual</button>
+                        <button type="button" onclick="toggleCustomEditor(false)" class="btn-3d bg-slate-700 text-white text-[11px] px-3 py-2 rounded-lg">Cancelar</button>
+                    </div>
+                </div>
+
+                <!-- Cuenta atrás y Revelar respuesta -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+                    <button type="button" onclick="runCountdown()" class="btn-3d btn-gold py-3 px-4 rounded-xl text-sm sm:text-base">
+                        ⏱️ ¡3, 2, 1, YA!
+                    </button>
+                    <button type="button" onclick="toggleAnswer()" id="btn-toggle-answer" class="btn-3d btn-blue py-3 px-4 rounded-xl text-sm sm:text-base">
+                        👁️ Revelar respuesta
+                    </button>
+                </div>
+
+                <!-- Jugador que responde y resolución -->
+                <div class="bg-black/35 rounded-2xl p-4 border border-white/10">
+                    <div class="text-xs font-black uppercase tracking-wider text-cyan-200 mb-2.5 text-center">
+                        ¿Quién ha puesto la mano y responde?
+                    </div>
+                    <div id="mq-player-selector" class="flex flex-wrap justify-center gap-2 mb-4"></div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <button type="button" onclick="resolveQuestion(true)" class="btn-3d btn-green py-3 rounded-xl text-xs sm:text-sm">
+                            ✅ Acierto (+Puntos)
+                        </button>
+                        <button type="button" onclick="resolveQuestion(false)" class="btn-3d btn-red py-3 rounded-xl text-xs sm:text-sm">
+                            ❌ Fallo (-Puntos)
+                        </button>
+                        <button type="button" onclick="skipQuestion()" class="btn-3d bg-slate-700 hover:bg-slate-600 text-white border border-slate-500 py-3 rounded-xl text-xs sm:text-sm">
+                            Pasar sin puntos
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           1. BANCO DE PREGUNTAS Y REPERTORIO MUSICAL POR POPULARIDAD
+           ========================================================= */
+        function pointsFromPopularityRank(rank) {
+            // rank 1 = máxima popularidad / más reproducciones -> 200 pts
+            // rank 5 = menor popularidad / menos reproducciones -> 1000 pts
+            const map = { 1: 200, 2: 400, 3: 600, 4: 800, 5: 1000 };
+            return map[rank] || 600;
+        }
+
+        function createMusicEntry(artist, title, year, popularityRank, songQuery, melody) {
+            const pts = pointsFromPopularityRank(popularityRank);
+            return {
+                year,
+                popularityRank,
+                assignedPoints: pts,
+                songQuery: songQuery || `${artist} ${title}`,
+                prompt: `CANCIÓN DEL ${year} — Escucha el tema y adivina la canción y el artista.`,
+                answer: `"${title}" — ${artist} (${year})`,
+                melody: melody || [392.0, 440.0, 493.88, 523.25, 493.88, 440.0]
+            };
+        }
+
+        const MUSIC_CATALOG_BY_POPULARITY = {
+            200: [
+                createMusicEntry('Quevedo', 'Bzrp Music Sessions, Vol. 52', 2022, 1, 'Quevedo Bzrp Music Sessions Vol 52'),
+                createMusicEntry('Bad Bunny', 'Tití Me Preguntó', 2022, 1, 'Bad Bunny Titi Me Pregunto'),
+                createMusicEntry('Karol G', 'Si Antes Te Hubiera Conocido', 2024, 1, 'Karol G Si Antes Te Hubiera Conocido'),
+                createMusicEntry('Myke Towers', 'LALA', 2023, 1, 'Myke Towers LALA'),
+                createMusicEntry('Ozuna', 'Taki Taki', 2018, 1, 'Ozuna Taki Taki'),
+                createMusicEntry('Rosalía', 'DESPECHÁ', 2022, 1, 'Rosalia DESPECHA'),
+                createMusicEntry('Anuel AA', 'China', 2019, 1, 'Anuel AA China'),
+                createMusicEntry('Feid', 'FERXXO 100', 2022, 1, 'Feid FERXXO 100')
+            ],
+            400: [
+                createMusicEntry('Quevedo', 'Columbia', 2023, 2, 'Quevedo Columbia'),
+                createMusicEntry('Bad Bunny', 'DtMF', 2025, 2, 'Bad Bunny DtMF'),
+                createMusicEntry('Rauw Alejandro', 'Todo De Ti', 2021, 2, 'Rauw Alejandro Todo De Ti'),
+                createMusicEntry('Mora', 'Memorias', 2022, 2, 'Mora Memorias'),
+                createMusicEntry('Myke Towers', 'ADIVINO', 2024, 2, 'Myke Towers Bad Bunny Adivino'),
+                createMusicEntry('Ozuna', 'Baila Baila Baila', 2019, 2, 'Ozuna Baila Baila Baila'),
+                createMusicEntry('Karol G', 'TQG', 2023, 2, 'Karol G Shakira TQG'),
+                createMusicEntry('Anuel AA', 'Ella Quiere Beber', 2018, 2, 'Anuel AA Ella Quiere Beber')
+            ],
+            600: [
+                createMusicEntry('La Pantera', 'Cayó La Noche (Remix)', 2022, 3, 'La Pantera Cayo La Noche Remix'),
+                createMusicEntry('Lucho RK', 'Bala Perdida', 2024, 3, 'Lucho RK'),
+                createMusicEntry('Rosalía', 'La Perla', 2025, 3, 'Rosalia La Perla'),
+                createMusicEntry('Feid', 'LUNA', 2023, 3, 'Feid ATL Jacob LUNA'),
+                createMusicEntry('Rauw Alejandro', 'Santa', 2023, 3, 'Rauw Alejandro Ay Vamos Santa'),
+                createMusicEntry('Mora', 'Reina', 2023, 3, 'Mora Reina'),
+                createMusicEntry('Quevedo', 'DURO', 2024, 3, 'Quevedo DURO'),
+                createMusicEntry('Bad Bunny', 'VELDÁ', 2025, 3, 'Bad Bunny Velda')
+            ],
+            800: [
+                createMusicEntry('Lucho RK', 'Modo Avión', 2024, 4, 'Lucho RK'),
+                createMusicEntry('La Pantera', 'Suelta', 2023, 4, 'La Pantera'),
+                createMusicEntry('Mora', 'Pista 2025', 2025, 4, 'Mora'),
+                createMusicEntry('Rauw Alejandro', 'Cosa Nuestra', 2024, 4, 'Rauw Alejandro Cosa Nuestra'),
+                createMusicEntry('Ozuna', 'Caramelo', 2020, 4, 'Ozuna Caramelo'),
+                createMusicEntry('Anuel AA', 'Real Hasta La Muerte', 2021, 4, 'Anuel AA'),
+                createMusicEntry('Feid', 'Classy 101', 2023, 4, 'Feid Young Miko Classy 101'),
+                createMusicEntry('Karol G', 'PROVENZA', 2022, 4, 'Karol G PROVENZA')
+            ],
+            1000: [
+                createMusicEntry('Lucho RK', 'En La Calle', 2025, 5, 'Lucho RK'),
+                createMusicEntry('La Pantera', 'Barrio 2025', 2025, 5, 'La Pantera'),
+                createMusicEntry('Myke Towers', 'Darte', 2022, 5, 'Myke Towers'),
+                createMusicEntry('Rosalía', 'MOTOMAMI', 2022, 5, 'Rosalia MOTOMAMI'),
+                createMusicEntry('Mora', 'Estrella', 2024, 5, 'Mora'),
+                createMusicEntry('Rauw Alejandro', 'Lokera', 2022, 5, 'Rauw Alejandro Lokera'),
+                createMusicEntry('Ozuna', 'Criminal', 2017, 5, 'Ozuna Criminal'),
+                createMusicEntry('Bad Bunny', 'Baile Inolvidable', 2025, 5, 'Bad Bunny Baile Inolvidable')
+            ]
+        };
+
+        const DEFAULT_CATEGORIES = [
+            {
+                id: 'copion',
+                title: 'EL COPIÓN',
+                icon: '🎭',
+                items: {
+                    200: [
+                        { prompt: 'Imita a un comentarista de fútbol narrando un gol en el último minuto.', answer: 'Imitación de narrador deportivo gritando el gol.' },
+                        { prompt: 'Imita a un gato que acaba de tirar un vaso y finge que no ha sido él.', answer: 'Imitación de gato inocente.' },
+                        { prompt: 'Imita a alguien intentando aguantar un estornudo en silencio total.', answer: 'Imitación de estornudo contenido.' },
+                        { prompt: 'Imita a quien se da un golpe en el dedo pequeño del pie.', answer: 'Imitación de dolor silencioso.' }
+                    ],
+                    400: [
+                        { prompt: 'Imita a un personaje grave pidiendo un menú en un drive-thru.', answer: 'Imitación con voz grave y tono serio.' },
+                        { prompt: 'Imita a un chef explicando cómo hervir agua como si fuera alta cocina.', answer: 'Imitación apasionada de chef.' },
+                        { prompt: 'Imita a un profe pillando a alguien con el móvil en clase.', answer: 'Imitación de reacción severa.' },
+                        { prompt: 'Imita la pose de espera de un luchador en un videojuego.', answer: 'Imitación física con rebote.' }
+                    ],
+                    600: [
+                        { prompt: 'Imita a un streamer enfadado tras perder en el último segundo.', answer: 'Imitación de reacción de directo.' },
+                        { prompt: 'Imita a un GPS cansado de que te pases de salida.', answer: 'Imitación de voz de navegación.' },
+                        { prompt: 'Imita a un astronauta comiendo sopa en gravedad cero.', answer: 'Imitación a cámara lenta.' },
+                        { prompt: 'Imita a un árbitro dudando antes de señalar penalti.', answer: 'Imitación con gesto del VAR.' }
+                    ],
+                    800: [
+                        { prompt: 'Imita a un robot quedándose sin batería mientras habla.', answer: 'Imitación bajando velocidad y tono.' },
+                        { prompt: 'Imita a un cantante de ópera al que le pica un mosquito.', answer: 'Imitación lírica interrumpida.' },
+                        { prompt: 'Imita a un concursante dudando en la última pregunta.', answer: 'Imitación con tensión máxima.' },
+                        { prompt: 'Imita a un animal viendo su reflejo por primera vez.', answer: 'Imitación de sorpresa.' }
+                    ],
+                    1000: [
+                        { prompt: 'Imita a un vendedor de teletienda promocionando algo invisible.', answer: 'Imitación comercial con entusiasmo.' },
+                        { prompt: 'Imita a un narrador de naturaleza describiendo una merienda.', answer: 'Imitación de documental.' },
+                        { prompt: 'Imita a un villano explicando su plan y olvidando el final.', answer: 'Imitación teatral improvisada.' },
+                        { prompt: 'Imita a un caster narrando un piedra, papel o tijera.', answer: 'Imitación rápida de narrador.' }
+                    ]
+                }
+            },
+            {
+                id: 'musica',
+                title: 'NOTAS MUSICALES',
+                icon: '🎵',
+                items: MUSIC_CATALOG_BY_POPULARITY
+            },
+            {
+                id: 'cultura',
+                title: 'CULTURA GENERAL',
+                icon: '🧠',
+                items: {
+                    200: [
+                        { prompt: '¿Cuál es el planeta más grande del sistema solar?', answer: 'Júpiter' },
+                        { prompt: '¿Cuántos días tiene un año bisiesto?', answer: '366 días' },
+                        { prompt: '¿Cuál es el océano más grande de la Tierra?', answer: 'El océano Pacífico' },
+                        { prompt: '¿De qué color suele pintarse la caja negra de los aviones?', answer: 'Naranja' }
+                    ],
+                    400: [
+                        { prompt: '¿Qué país tiene más islas en el mundo?', answer: 'Suecia' },
+                        { prompt: '¿Cuál es la capital de Australia?', answer: 'Canberra' },
+                        { prompt: '¿En qué continente se encuentra Egipto principalmente?', answer: 'África' },
+                        { prompt: '¿Cuál es el mamífero terrestre más rápido?', answer: 'El guepardo' }
+                    ],
+                    600: [
+                        { prompt: '¿En qué año cayó el Muro de Berlín?', answer: '1989' },
+                        { prompt: '¿Quién pintó "La noche estrellada"?', answer: 'Vincent van Gogh' },
+                        { prompt: '¿Qué río pasa por el centro de París?', answer: 'El Sena' },
+                        { prompt: '¿Cuántos huesos tiene aproximadamente el cuerpo humano adulto?', answer: '206 huesos' }
+                    ],
+                    800: [
+                        { prompt: '¿Cuál es el símbolo químico del oro?', answer: 'Au' },
+                        { prompt: '¿Cuál es el país más pequeño del mundo por superficie?', answer: 'Ciudad del Vaticano' },
+                        { prompt: '¿Quién escribió "Cien años de soledad"?', answer: 'Gabriel García Márquez' },
+                        { prompt: '¿Cuál es el hueso más largo del cuerpo humano?', answer: 'El fémur' }
+                    ],
+                    1000: [
+                        { prompt: '¿Cómo se llama el estudio de las banderas?', answer: 'Vexilología' },
+                        { prompt: '¿En qué año llegó el ser humano a la Luna por primera vez?', answer: '1969' },
+                        { prompt: '¿Cuál es el idioma con más hablantes nativos?', answer: 'El chino mandarín' },
+                        { prompt: '¿Cómo se llama el punto oceánico más profundo conocido?', answer: 'La fosa de las Marianas' }
+                    ]
+                }
+            }
+        ];
+
+        const STORAGE_KEY = 'dame_la_pasta_3d_bank_v2';
+        const POINT_VALUES = [200, 400, 600, 800, 1000];
+        let CATEGORIES = loadQuestionBank();
+
+        function loadQuestionBank() {
+            try {
+                if (typeof window.localStorage !== 'undefined') {
+                    const saved = window.localStorage.getItem(STORAGE_KEY);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        if (Array.isArray(parsed) && parsed.length === 3) {
+                            return parsed;
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn('No se pudo leer localStorage:', e);
+            }
+            return JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+        }
+
+        function persistQuestionBank() {
+            try {
+                if (typeof window.localStorage !== 'undefined') {
+                    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(CATEGORIES));
+                }
+            } catch (e) {
+                console.warn('No se pudo guardar en localStorage:', e);
+            }
+        }
+
+        /* =========================================================
+           2. AUDIO SINTETIZADO (WEB AUDIO API EN TRY/CATCH)
+           ========================================================= */
+        let audioCtx = null;
+        let audioEnabled = true;
+
+        function initAudio() {
+            try {
+                if (!audioCtx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (!AC) return;
+                    audioCtx = new AC();
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => {});
+                }
+            } catch (e) {
+                console.warn('Web Audio API no disponible:', e);
+            }
+        }
+
+        function toggleAudio() {
+            audioEnabled = !audioEnabled;
+            const btn = document.getElementById('btn-audio');
+            if (btn) btn.textContent = audioEnabled ? '🔊' : '🔇';
+            if (!audioEnabled) {
+                try {
+                    songAudioEl.pause();
+                    const playBtn = document.getElementById('mq-audio-play-btn');
+                    if (playBtn) playBtn.textContent = '▶ Reproducir';
+                } catch (e) {}
+            } else {
+                SFX.click();
+            }
+        }
+
+        function tone(freq, type, dur, vol = 0.12, delay = 0) {
+            if (!audioEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime + delay;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + dur);
+            } catch (e) {}
+        }
+
+        const SFX = {
+            click: () => tone(560, 'triangle', 0.08, 0.1),
+            flip: () => {
+                tone(320, 'sine', 0.09, 0.1, 0);
+                tone(520, 'triangle', 0.14, 0.1, 0.06);
+            },
+            countBeep: () => tone(660, 'square', 0.14, 0.09),
+            countGo: () => {
+                tone(880, 'triangle', 0.25, 0.16, 0);
+                tone(1174.66, 'square', 0.35, 0.13, 0.05);
+            },
+            win: () => {
+                tone(523.25, 'triangle', 0.16, 0.15, 0);
+                tone(659.25, 'triangle', 0.16, 0.15, 0.09);
+                tone(783.99, 'triangle', 0.22, 0.15, 0.18);
+                tone(1046.5, 'square', 0.42, 0.12, 0.28);
+            },
+            wrong: () => {
+                tone(190, 'sawtooth', 0.26, 0.16, 0);
+                tone(135, 'sawtooth', 0.42, 0.18, 0.18);
+            },
+            penalty: () => {
+                tone(260, 'sawtooth', 0.15, 0.14, 0);
+                tone(180, 'sawtooth', 0.22, 0.14, 0.1);
+            },
+            fanfare: () => {
+                [523, 659, 784, 1047, 784, 1047, 1318].forEach((f, i) => {
+                    tone(f, 'triangle', 0.28, 0.15, i * 0.1);
+                });
+            }
+        };
+
+        function playMysteryMelody() {
+            if (!audioEnabled) return;
+            try {
+                let freqs = [440, 440, 523.25, 659.25, 587.33, 523.25];
+                if (activeTile) {
+                    const list = CATEGORIES[activeTile.catIdx].items[activeTile.pts];
+                    const cur = list[currentOptionIdx[activeTile.key] || 0];
+                    if (cur && Array.isArray(cur.melody) && cur.melody.length > 0) {
+                        freqs = cur.melody;
+                    }
+                }
+                freqs.forEach((f, i) => tone(f, 'triangle', 0.22, 0.16, i * 0.22));
+            } catch (e) {}
+        }
+
+        /* =========================================================
+           2B. REPRODUCTOR iTunes SEARCH API + PUNTOS POR POPULARIDAD
+           ========================================================= */
+        const songAudioEl = new Audio();
+        songAudioEl.preload = 'none';
+        songAudioEl.volume = 0.85;
+        const previewCache = {};
+        let currentSongQueryId = 0;
+
+        const ITUNES_ARTIST_POOL = [
+            'Quevedo', 'Lucho RK', 'La Pantera', 'Myke Towers',
+            'Ozuna', 'Rosalia', 'Anuel AA', 'Bad Bunny',
+            'Feid', 'Rauw Alejandro', 'Mora', 'Karol G'
+        ];
+
+        function formatSec(sec) {
+            const s = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
+            const m = Math.floor(s / 60);
+            const r = s % 60;
+            return `${m}:${r < 10 ? '0' : ''}${r}`;
+        }
+
+        function stopSongPreview() {
+            try {
+                songAudioEl.pause();
+                songAudioEl.currentTime = 0;
+            } catch (e) {}
+            const btn = document.getElementById('mq-audio-play-btn');
+            const seek = document.getElementById('mq-audio-seek');
+            const timeEl = document.getElementById('mq-audio-time');
+            if (btn) btn.textContent = '▶ Reproducir';
+            if (seek) seek.value = 0;
+            if (timeEl) timeEl.textContent = '0:00 / 0:30';
+        }
+
+        async function loadSongPreviewForItem(item) {
+            const queryId = ++currentSongQueryId;
+            const statusEl = document.getElementById('mq-audio-status');
+            const searchTerm = (item.songQuery || '').trim();
+
+            if (!searchTerm) {
+                songAudioEl.removeAttribute('src');
+                if (statusEl) statusEl.textContent = 'Usa "▶ Reproducir" o "🎹 Synth".';
+                return;
+            }
+
+            if (previewCache[searchTerm]) {
+                songAudioEl.src = previewCache[searchTerm];
+                if (statusEl) statusEl.textContent = 'Audio misterioso listo — título y artista ocultos hasta revelar.';
+                return;
+            }
+
+            if (statusEl) statusEl.textContent = 'Cargando audio misterioso...';
+
+            try {
+                const url = `https://itunes.apple.com/search?term=${encodeURIComponent(searchTerm)}&media=music&entity=song&limit=5`;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                if (queryId !== currentSongQueryId) return;
+
+                const match = Array.isArray(data.results) ? data.results.find(r => Boolean(r.previewUrl)) : null;
+                if (match && match.previewUrl) {
+                    previewCache[searchTerm] = match.previewUrl;
+                    songAudioEl.src = match.previewUrl;
+                    if (statusEl) statusEl.textContent = 'Audio misterioso listo — título y artista ocultos hasta revelar.';
+                } else {
+                    throw new Error('Sin previewUrl');
+                }
+            } catch (err) {
+                if (queryId !== currentSongQueryId) return;
+                songAudioEl.removeAttribute('src');
+                if (statusEl) statusEl.textContent = 'Sin preview en iTunes: pulsa "🎹 Synth" para escuchar.';
+            }
+        }
+
+        async function loadDynamicItunesTrack() {
+            if (!activeTile) return;
+            SFX.flip();
+            stopSongPreview();
+
+            const statusEl = document.getElementById('mq-audio-status');
+            const artist = ITUNES_ARTIST_POOL[Math.floor(Math.random() * ITUNES_ARTIST_POOL.length)];
+            if (statusEl) statusEl.textContent = 'Buscando canción en iTunes...';
+
+            try {
+                const url = `https://itunes.apple.com/search?term=${encodeURIComponent(artist)}&media=music&entity=song&limit=10`;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                const tracks = Array.isArray(data.results) ? data.results.filter(r => Boolean(r.previewUrl)) : [];
+                if (tracks.length === 0) throw new Error('Sin resultados');
+
+                // Posición 0..9 en resultados de iTunes:
+                // Más arriba (más reproducciones/popularidad) -> menos puntos (200 / 400)
+                // Más abajo (menos reproducciones/popularidad) -> más puntos (800 / 1000)
+                const index = Math.floor(Math.random() * tracks.length);
+                const track = tracks[index];
+                const total = tracks.length;
+                const ratio = total > 1 ? index / (total - 1) : 0.5;
+                let dynamicPoints = 600;
+                let rank = 3;
+
+                if (ratio < 0.25) {
+                    dynamicPoints = 200;
+                    rank = 1;
+                } else if (ratio < 0.48) {
+                    dynamicPoints = 400;
+                    rank = 2;
+                } else if (ratio < 0.72) {
+                    dynamicPoints = 600;
+                    rank = 3;
+                } else if (ratio < 0.9) {
+                    dynamicPoints = 800;
+                    rank = 4;
+                } else {
+                    dynamicPoints = 1000;
+                    rank = 5;
+                }
+
+                const releaseYear = track.releaseDate ? String(track.releaseDate).slice(0, 4) : '2024';
+                const trackName = track.trackName || 'Tema';
+                const artistName = track.artistName || artist;
+
+                const newEntry = {
+                    year: releaseYear,
+                    popularityRank: rank,
+                    assignedPoints: dynamicPoints,
+                    songQuery: `${artistName} ${trackName}`,
+                    prompt: `CANCIÓN DEL ${releaseYear} — Escucha el tema y adivina la canción y el artista.`,
+                    answer: `"${trackName}" — ${artistName} (${releaseYear})`,
+                    melody: [392.0, 440.0, 523.25, 587.33, 523.25, 440.0]
+                };
+
+                const { catIdx, pts } = activeTile;
+                const targetList = CATEGORIES[catIdx].items[dynamicPoints] || CATEGORIES[catIdx].items[pts];
+                targetList.push(newEntry);
+                const newOptionIdx = targetList.length - 1;
+
+                activeTile.pts = dynamicPoints;
+                activeTile.key = `${CATEGORIES[catIdx].id}-${dynamicPoints}`;
+                currentOptionIdx[activeTile.key] = newOptionIdx;
+
+                if (track.previewUrl) {
+                    previewCache[newEntry.songQuery] = track.previewUrl;
+                }
+
+                persistQuestionBank();
+                renderActiveQuestionContent();
+            } catch (err) {
+                if (statusEl) statusEl.textContent = 'No se pudo cargar tema de iTunes ahora: usa "🎹 Synth".';
+                playMysteryMelody();
+            }
+        }
+
+        function toggleSongPreview() {
+            const btn = document.getElementById('mq-audio-play-btn');
+            const statusEl = document.getElementById('mq-audio-status');
+            if (!songAudioEl.src) {
+                if (statusEl) statusEl.textContent = 'Reproduciendo con sintetizador.';
+                playMysteryMelody();
+                return;
+            }
+
+            if (songAudioEl.paused) {
+                songAudioEl.play().then(() => {
+                    if (btn) btn.textContent = '⏸ Pausar';
+                }).catch(() => {
+                    if (statusEl) statusEl.textContent = 'Reproducción bloqueada: usando sintetizador.';
+                    playMysteryMelody();
+                });
+            } else {
+                songAudioEl.pause();
+                if (btn) btn.textContent = '▶ Reproducir';
+            }
+        }
+
+        function seekSongPreview(pct) {
+            if (!songAudioEl.duration || !Number.isFinite(songAudioEl.duration)) return;
+            songAudioEl.currentTime = (Number(pct) / 100) * songAudioEl.duration;
+        }
+
+        function setSongVolume(val) {
+            songAudioEl.volume = Math.max(0, Math.min(1, Number(val)));
+        }
+
+        songAudioEl.addEventListener('timeupdate', () => {
+            const seek = document.getElementById('mq-audio-seek');
+            const timeEl = document.getElementById('mq-audio-time');
+            const dur = Number.isFinite(songAudioEl.duration) && songAudioEl.duration > 0 ? songAudioEl.duration : 30;
+            if (seek) seek.value = String((songAudioEl.currentTime / dur) * 100);
+            if (timeEl) timeEl.textContent = `${formatSec(songAudioEl.currentTime)} / ${formatSec(dur)}`;
+        });
+
+        songAudioEl.addEventListener('ended', () => {
+            const btn = document.getElementById('mq-audio-play-btn');
+            const seek = document.getElementById('mq-audio-seek');
+            if (btn) btn.textContent = '▶ Reproducir';
+            if (seek) seek.value = 0;
+        });
+
+        songAudioEl.addEventListener('error', () => {
+            const statusEl = document.getElementById('mq-audio-status');
+            const btn = document.getElementById('mq-audio-play-btn');
+            if (btn) btn.textContent = '▶ Reproducir';
+            if (statusEl) statusEl.textContent = 'Error de audio: usa "🎹 Synth" para escuchar.';
+        });
+
+        /* =========================================================
+           3. PARTÍCULAS DE CONFETI EN CANVAS POR ENCIMA
+           ========================================================= */
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas ? canvas.getContext('2d') : null;
+        let particles = [];
+        let animId = null;
+
+        function resizeCanvas() {
+            if (!canvas) return;
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function spawnConfetti(count = 95, palette = 'gold') {
+            if (!canvas || !ctx) return;
+            const colors = palette === 'gold'
+                ? ['#ffd000', '#ffea70', '#00d4ff', '#34d399', '#ff6b6b']
+                : ['#38bdf8', '#ffd000', '#a78bfa', '#34d399'];
+
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: -20 - Math.random() * 140,
+                    vx: (Math.random() - 0.5) * 7,
+                    vy: 2.5 + Math.random() * 5.5,
+                    size: 7 + Math.random() * 9,
+                    rot: Math.random() * 360,
+                    vRot: (Math.random() - 0.5) * 10,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    isBill: Math.random() > 0.55,
+                    alpha: 1,
+                    decay: 0.004 + Math.random() * 0.005
+                });
+            }
+            if (!animId) animateParticles();
+        }
+
+        function animateParticles() {
+            if (!canvas || !ctx) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.34;
+                p.rot += p.vRot;
+                p.alpha -= p.decay;
+
+                if (p.alpha <= 0 || p.y > canvas.height + 40) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rot * Math.PI) / 180);
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+
+                if (p.isBill) {
+                    ctx.fillRect(-p.size, -p.size * 0.45, p.size * 2, p.size * 0.9);
+                    ctx.strokeStyle = '#002b80';
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(-p.size, -p.size * 0.45, p.size * 2, p.size * 0.9);
+                } else {
+                    ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                }
+                ctx.restore();
+            }
+
+            if (particles.length > 0) {
+                animId = requestAnimationFrame(animateParticles);
+            } else {
+                animId = null;
+            }
+        }
+
+        function createFloatingBills() {
+            const container = document.getElementById('floating-bills');
+            if (!container) return;
+            container.innerHTML = '';
+            for (let i = 0; i < 10; i++) {
+                const bill = document.createElement('div');
+                bill.className = 'bg-bill';
+                bill.textContent = '€';
+                bill.style.left = Math.random() * 94 + '%';
+                bill.style.animationDuration = (14 + Math.random() * 14) + 's';
+                bill.style.animationDelay = (-Math.random() * 20) + 's';
+                bill.style.transform = `scale(${0.7 + Math.random() * 0.6})`;
+                container.appendChild(bill);
+            }
+        }
+
+        /* =========================================================
+           4. ESTADO DEL JUEGO Y JUGADORES
+           ========================================================= */
+        let playerCount = 3;
+        let players = [];
+        let usedTiles = new Set();
+        let activeTile = null;
+        let selectedPlayerIdx = 0;
+        let countdownRunning = false;
+        let celebrationInterval = null;
+        let currentOptionIdx = {};
+        const defaultNames = ['Jugador 1', 'Jugador 2', 'Jugador 3', 'Jugador 4'];
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function setPlayerCount(n) {
+            SFX.click();
+            playerCount = n;
+            [2, 3, 4].forEach(c => {
+                const btn = document.getElementById(`pc-${c}`);
+                if (!btn) return;
+                if (c === n) {
+                    btn.className = 'pc-btn px-3 py-1 rounded-lg text-xs font-black bg-yellow-400 text-blue-950 cursor-pointer';
+                } else {
+                    btn.className = 'pc-btn px-3 py-1 rounded-lg text-xs font-black text-cyan-200 hover:bg-white/10 cursor-pointer';
+                }
+            });
+
+            const container = document.getElementById('player-inputs');
+            if (!container) return;
+            const prevValues = Array.from(container.querySelectorAll('input')).map(inp => inp.value);
+            container.innerHTML = '';
+
+            for (let i = 0; i < n; i++) {
+                const val = prevValues[i] || defaultNames[i];
+                const wrap = document.createElement('div');
+                wrap.className = 'flex items-center gap-2 bg-blue-950/70 border border-cyan-400/35 rounded-xl px-3 py-2';
+                wrap.innerHTML = `
+                    <span class="w-6 h-6 rounded-full bg-yellow-400 text-blue-950 font-black text-xs flex items-center justify-center shrink-0">${i + 1}</span>
+                    <input type="text" maxlength="16" value="${escapeHtml(val)}" class="w-full bg-transparent text-white font-bold text-sm focus:outline-none placeholder-gray-400" placeholder="Nombre...">
+                `;
+                container.appendChild(wrap);
+            }
+        }
+
+        function openRulesModal() {
+            SFX.click();
+            const m = document.getElementById('modal-rules');
+            if (m) m.classList.remove('hidden');
+        }
+
+        function closeRulesModal() {
+            SFX.click();
+            const m = document.getElementById('modal-rules');
+            if (m) m.classList.add('hidden');
+        }
+
+        function showScreen(id) {
+            ['screen-start', 'screen-board', 'screen-podium'].forEach(s => {
+                const el = document.getElementById(s);
+                if (el) el.classList.add('hidden');
+            });
+            const target = document.getElementById(id);
+            if (target) target.classList.remove('hidden');
+
+            const isBoard = id === 'screen-board';
+            const btnEnd = document.getElementById('btn-end-early');
+            const btnShuffle = document.getElementById('btn-shuffle-board');
+            const btnRestart = document.getElementById('btn-restart-home');
+            if (btnEnd) btnEnd.classList.toggle('hidden', !isBoard);
+            if (btnShuffle) btnShuffle.classList.toggle('hidden', !isBoard);
+            if (btnRestart) btnRestart.classList.toggle('hidden', !isBoard);
+        }
+
+        function assignRandomQuestions() {
+            currentOptionIdx = {};
+            CATEGORIES.forEach(cat => {
+                POINT_VALUES.forEach(pts => {
+                    const key = `${cat.id}-${pts}`;
+                    const list = cat.items[pts] || [];
+                    currentOptionIdx[key] = list.length > 0 ? Math.floor(Math.random() * list.length) : 0;
+                });
+            });
+        }
+
+        function shuffleBoard() {
+            SFX.flip();
+            assignRandomQuestions();
+            const tiles = document.querySelectorAll('.tile-perspective:not(.used) .tile-inner');
+            tiles.forEach((el, idx) => {
+                el.style.transition = 'transform 0.35s ease';
+                el.style.transform = 'rotateY(180deg)';
+                setTimeout(() => {
+                    el.style.transform = '';
+                }, 220 + idx * 25);
+            });
+        }
+
+        function startGame() {
+            try { SFX.fanfare(); } catch (e) {}
+
+            const inputs = document.querySelectorAll('#player-inputs input');
+            players = Array.from(inputs).map((inp, i) => ({
+                name: inp.value.trim() || defaultNames[i],
+                score: 0
+            }));
+            if (players.length === 0) {
+                players = defaultNames.slice(0, playerCount).map(name => ({ name, score: 0 }));
+            }
+
+            usedTiles.clear();
+            activeTile = null;
+            selectedPlayerIdx = 0;
+            assignRandomQuestions();
+            renderScoreboard();
+            renderBoard();
+            showScreen('screen-board');
+        }
+
+        function confirmReturnHome() {
+            const startScreen = document.getElementById('screen-start');
+            if (startScreen && !startScreen.classList.contains('hidden')) return;
+            resetToHome();
+        }
+
+        function resetToHome() {
+            SFX.click();
+            if (celebrationInterval) {
+                clearInterval(celebrationInterval);
+                celebrationInterval = null;
+            }
+            closeQuestionModal();
+            showScreen('screen-start');
+        }
+
+        /* =========================================================
+           5. MARCADOR SUPERIOR Y CASTIGOS
+           ========================================================= */
+        function renderScoreboard() {
+            const board = document.getElementById('scoreboard');
+            if (!board) return;
+            board.innerHTML = '';
+
+            players.forEach((p, idx) => {
+                const card = document.createElement('div');
+                card.className = 'panel-glass rounded-2xl p-3 flex flex-col gap-2 border-cyan-400/40';
+                const scoreColor = p.score >= 0 ? 'text-yellow-300' : 'text-rose-400';
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-extrabold text-sm sm:text-base text-white truncate">${escapeHtml(p.name)}</span>
+                        <span class="font-display text-xl sm:text-2xl ${scoreColor} shrink-0">${p.score} pts</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1">
+                        <button type="button" onclick="applyScore(${idx}, -100, true)" class="btn-3d bg-red-950/90 hover:bg-red-800 border border-red-400/50 text-red-200 text-[10px] px-2 py-1 rounded-lg" title="Mano antes del YA">-100</button>
+                        <button type="button" onclick="applyScore(${idx}, -200, true)" class="btn-3d bg-red-950/90 hover:bg-red-800 border border-red-400/50 text-red-200 text-[10px] px-2 py-1 rounded-lg" title="Falta de respeto">-200</button>
+                        <button type="button" onclick="applyScore(${idx}, 100, false)" class="btn-3d bg-emerald-950/90 hover:bg-emerald-800 border border-emerald-400/50 text-emerald-200 text-[10px] px-2 py-1 rounded-lg">+100</button>
+                        <button type="button" onclick="applyScore(${idx}, -100, false)" class="btn-3d bg-slate-800 hover:bg-slate-700 border border-slate-500/50 text-slate-200 text-[10px] px-2 py-1 rounded-lg">-100</button>
+                    </div>
+                `;
+                board.appendChild(card);
+            });
+        }
+
+        function applyScore(playerIdx, delta, isPenalty) {
+            if (!players[playerIdx]) return;
+            players[playerIdx].score += delta;
+            if (isPenalty) {
+                SFX.penalty();
+            } else {
+                delta > 0 ? SFX.click() : SFX.penalty();
+            }
+            renderScoreboard();
+        }
+
+        /* =========================================================
+           6. TABLERO 3D JEOPARDY
+           ========================================================= */
+        function renderBoard() {
+            const grid = document.getElementById('jeopardy-board');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            CATEGORIES.forEach(cat => {
+                const header = document.createElement('div');
+                header.className = 'cat-header rounded-2xl p-2.5 sm:p-4 text-center flex flex-col items-center justify-center';
+                const musicSub = cat.id === 'musica'
+                    ? `<span class="text-[10px] sm:text-xs font-extrabold text-cyan-200 mt-0.5">CANCIÓN DEL (AÑO)</span>`
+                    : '';
+                header.innerHTML = `
+                    <span class="text-xl sm:text-2xl mb-0.5">${cat.icon}</span>
+                    <span class="font-display text-sm sm:text-xl text-yellow-300 tracking-wide leading-tight">${cat.title}</span>
+                    ${musicSub}
+                `;
+                grid.appendChild(header);
+            });
+
+            POINT_VALUES.forEach(pts => {
+                CATEGORIES.forEach((cat, catIdx) => {
+                    const key = `${cat.id}-${pts}`;
+                    const isUsed = usedTiles.has(key);
+
+                    const tileWrap = document.createElement('div');
+                    tileWrap.className = `tile-perspective ${isUsed ? 'used' : ''}`;
+                    tileWrap.id = `tile-${key}`;
+                    tileWrap.innerHTML = `
+                        <div class="tile-inner">
+                            <div class="tile-face tile-front">
+                                <span>${pts}</span>
+                            </div>
+                            <div class="tile-face tile-back">
+                                USADA
+                            </div>
+                        </div>
+                    `;
+
+                    if (!isUsed) {
+                        tileWrap.onclick = () => openQuestionModal(catIdx, pts, key);
+                    }
+                    grid.appendChild(tileWrap);
+                });
+            });
+
+            const remaining = 15 - usedTiles.size;
+            const remLabel = document.getElementById('remaining-label');
+            if (remLabel) remLabel.textContent = `Casillas restantes: ${remaining} / 15`;
+        }
+
+        /* =========================================================
+           7. MODAL 3D DE PREGUNTA / RETO
+           ========================================================= */
+        function openQuestionModal(catIdx, pts, key) {
+            if (usedTiles.has(key)) return;
+            SFX.flip();
+            activeTile = { catIdx, pts, key };
+            selectedPlayerIdx = 0;
+
+            if (typeof currentOptionIdx[key] !== 'number') {
+                const list = CATEGORIES[catIdx].items[pts] || [];
+                currentOptionIdx[key] = list.length > 0 ? Math.floor(Math.random() * list.length) : 0;
+            }
+
+            renderActiveQuestionContent();
+            renderQuestionPlayerSelector();
+            toggleCustomEditor(false);
+
+            const modal = document.getElementById('modal-question');
+            const card = document.getElementById('question-card');
+            modal.classList.remove('hidden');
+            card.style.animation = 'none';
+            void card.offsetWidth;
+            card.style.animation = 'cardPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards';
+        }
+
+        function swapQuestion() {
+            if (!activeTile) return;
+            SFX.flip();
+            const { catIdx, pts, key } = activeTile;
+            const list = CATEGORIES[catIdx].items[pts];
+            if (!list || list.length <= 1) return;
+
+            currentOptionIdx[key] = ((currentOptionIdx[key] || 0) + 1) % list.length;
+
+            const card = document.getElementById('question-card');
+            card.classList.remove('card-swap-anim');
+            void card.offsetWidth;
+            card.classList.add('card-swap-anim');
+
+            setTimeout(() => {
+                renderActiveQuestionContent();
+                if (!document.getElementById('mq-editor-panel').classList.contains('hidden')) {
+                    populateEditorWithCurrent();
+                }
+            }, 220);
+        }
+
+        function toggleCustomEditor(forceState) {
+            const panel = document.getElementById('mq-editor-panel');
+            if (!panel) return;
+            const shouldShow = typeof forceState === 'boolean' ? forceState : panel.classList.contains('hidden');
+            panel.classList.toggle('hidden', !shouldShow);
+            if (shouldShow) {
+                populateEditorWithCurrent();
+            }
+        }
+
+        function populateEditorWithCurrent() {
+            if (!activeTile) return;
+            const { catIdx, pts, key } = activeTile;
+            const list = CATEGORIES[catIdx].items[pts] || [];
+            const item = list[currentOptionIdx[key] || 0] || { prompt: '', answer: '' };
+            document.getElementById('editor-prompt').value = item.prompt || '';
+            document.getElementById('editor-answer').value = item.answer || '';
+        }
+
+        function renderActiveQuestionContent() {
+            if (!activeTile) return;
+            stopSongPreview();
+            const { catIdx, pts, key } = activeTile;
+            const cat = CATEGORIES[catIdx];
+            const list = cat.items[pts];
+            if (!list || list.length === 0) return;
+
+            const idx = (currentOptionIdx[key] || 0) % list.length;
+            currentOptionIdx[key] = idx;
+            const item = list[idx];
+
+            const isMusic = cat.id === 'musica' || Array.isArray(item.melody);
+            const displayPoints = isMusic && item.assignedPoints ? item.assignedPoints : pts;
+            activeTile.pts = displayPoints;
+
+            document.getElementById('mq-category').textContent = `${cat.icon} ${cat.title}`;
+            const yearBadge = document.getElementById('mq-year-badge');
+            if (yearBadge) {
+                if (isMusic) {
+                    const yr = item.year || 2024;
+                    yearBadge.textContent = `CANCIÓN DEL ${yr}`;
+                    yearBadge.classList.remove('hidden');
+                } else {
+                    yearBadge.classList.add('hidden');
+                }
+            }
+            document.getElementById('mq-option-badge').textContent = `Opción ${idx + 1} / ${list.length}`;
+            document.getElementById('mq-points').textContent = `${displayPoints} PTS`;
+            document.getElementById('mq-prompt').textContent = item.prompt;
+            document.getElementById('mq-answer-text').textContent = item.answer;
+
+            document.getElementById('mq-answer-box').classList.add('hidden');
+            document.getElementById('btn-toggle-answer').textContent = '👁️ Revelar respuesta';
+
+            const playerBox = document.getElementById('mq-music-player');
+            const btnItunes = document.getElementById('btn-itunes-track');
+            if (playerBox) playerBox.classList.toggle('hidden', !isMusic);
+            if (btnItunes) btnItunes.classList.toggle('hidden', !isMusic);
+
+            if (isMusic) {
+                const popTag = document.getElementById('mq-popularity-tag');
+                if (popTag) {
+                    if (displayPoints <= 400) {
+                        popTag.textContent = `🔥 Alta popularidad (${displayPoints} pts)`;
+                    } else if (displayPoints >= 800) {
+                        popTag.textContent = `💎 Menor popularidad (${displayPoints} pts)`;
+                    } else {
+                        popTag.textContent = `🎧 Escucha y adivina (${displayPoints} pts)`;
+                    }
+                }
+                loadSongPreviewForItem(item);
+            }
+        }
+
+        function saveCustomQuestion(mode) {
+            if (!activeTile) return;
+            const promptVal = document.getElementById('editor-prompt').value.trim();
+            const answerVal = document.getElementById('editor-answer').value.trim();
+            if (!promptVal || !answerVal) return;
+
+            const { catIdx, pts, key } = activeTile;
+            const list = CATEGORIES[catIdx].items[pts];
+
+            if (mode === 'add') {
+                list.push({ prompt: promptVal, answer: answerVal });
+                currentOptionIdx[key] = list.length - 1;
+            } else {
+                const idx = currentOptionIdx[key] || 0;
+                list[idx] = { ...list[idx], prompt: promptVal, answer: answerVal };
+            }
+
+            persistQuestionBank();
+            SFX.win();
+            renderActiveQuestionContent();
+            toggleCustomEditor(false);
+        }
+
+        function renderQuestionPlayerSelector() {
+            const container = document.getElementById('mq-player-selector');
+            if (!container) return;
+            container.innerHTML = '';
+            players.forEach((p, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const active = idx === selectedPlayerIdx;
+                btn.className = `btn-3d px-3.5 py-2 rounded-xl text-xs sm:text-sm ${
+                    active
+                        ? 'bg-yellow-400 text-blue-950 border-2 border-white shadow-lg'
+                        : 'bg-blue-900/70 text-cyan-100 border border-cyan-400/30 hover:bg-blue-800'
+                }`;
+                btn.textContent = p.name;
+                btn.onclick = () => {
+                    SFX.click();
+                    selectedPlayerIdx = idx;
+                    renderQuestionPlayerSelector();
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function toggleAnswer() {
+            SFX.click();
+            const box = document.getElementById('mq-answer-box');
+            const btn = document.getElementById('btn-toggle-answer');
+            const hidden = box.classList.contains('hidden');
+            box.classList.toggle('hidden', !hidden);
+            btn.textContent = hidden ? '🙈 Ocultar respuesta' : '👁️ Revelar respuesta';
+        }
+
+        function runCountdown() {
+            if (countdownRunning) return;
+            countdownRunning = true;
+            const overlay = document.getElementById('countdown-overlay');
+            const text = document.getElementById('countdown-text');
+            overlay.classList.remove('hidden');
+
+            const steps = ['3', '2', '1', '¡YA!'];
+            let i = 0;
+
+            function nextStep() {
+                if (i >= steps.length) {
+                    overlay.classList.add('hidden');
+                    countdownRunning = false;
+                    return;
+                }
+                const val = steps[i];
+                text.textContent = val;
+                text.classList.remove('countdown-flash');
+                void text.offsetWidth;
+
+                if (val === '¡YA!') {
+                    text.className = 'font-display text-8xl sm:text-9xl text-emerald-400 drop-shadow-[0_6px_0_rgba(0,0,0,0.9)] countdown-flash';
+                    SFX.countGo();
+                } else {
+                    text.className = 'font-display text-8xl sm:text-9xl text-yellow-400 drop-shadow-[0_6px_0_rgba(0,0,0,0.9)] countdown-flash';
+                    SFX.countBeep();
+                }
+
+                i++;
+                setTimeout(nextStep, 820);
+            }
+            nextStep();
+        }
+
+        function resolveQuestion(isCorrect) {
+            if (!activeTile) return;
+            const pts = activeTile.pts;
+
+            if (isCorrect) {
+                players[selectedPlayerIdx].score += pts;
+                SFX.win();
+                spawnConfetti(100, 'gold');
+            } else {
+                players[selectedPlayerIdx].score -= pts;
+                SFX.wrong();
+                const card = document.getElementById('question-card');
+                card.classList.add('shake-error');
+                setTimeout(() => card.classList.remove('shake-error'), 500);
+            }
+
+            usedTiles.add(activeTile.key);
+            renderScoreboard();
+            renderBoard();
+
+            setTimeout(() => {
+                closeQuestionModal();
+                if (usedTiles.size >= 15) {
+                    showPodium();
+                }
+            }, isCorrect ? 650 : 500);
+        }
+
+        function skipQuestion() {
+            if (!activeTile) {
+                closeQuestionModal();
+                return;
+            }
+            SFX.click();
+            usedTiles.add(activeTile.key);
+            renderBoard();
+            closeQuestionModal();
+            if (usedTiles.size >= 15) {
+                showPodium();
+            }
+        }
+
+        function closeQuestionModal() {
+            stopSongPreview();
+            activeTile = null;
+            const m = document.getElementById('modal-question');
+            if (m) m.classList.add('hidden');
+        }
+
+        /* =========================================================
+           8. PODIO FINAL 3D
+           ========================================================= */
+        function showPodium() {
+            closeQuestionModal();
+            SFX.fanfare();
+            const sorted = [...players].sort((a, b) => b.score - a.score);
+            const winner = sorted[0] || { name: 'Ganador', score: 0 };
+
+            document.getElementById('winner-subtitle').textContent =
+                `¡${winner.name} se lleva la pasta con ${winner.score} pts!`;
+
+            const stage = document.getElementById('podium-stage');
+            stage.innerHTML = '';
+
+            const podiumOrder = [
+                { p: sorted[1], rank: 2, height: 'h-32 sm:h-40', color: 'from-slate-400 to-slate-700', medal: '🥈' },
+                { p: sorted[0], rank: 1, height: 'h-44 sm:h-56', color: 'from-yellow-400 to-amber-700', medal: '🥇' },
+                { p: sorted[2], rank: 3, height: 'h-24 sm:h-32', color: 'from-orange-500 to-amber-900', medal: '🥉' }
+            ];
+
+            podiumOrder.forEach(slot => {
+                if (!slot.p) return;
+                const col = document.createElement('div');
+                col.className = 'flex-1 max-w-[170px] flex flex-col items-center';
+                col.innerHTML = `
+                    <div class="text-2xl sm:text-3xl mb-1">${slot.medal}</div>
+                    <div class="font-extrabold text-xs sm:text-base text-white truncate max-w-full mb-1">${escapeHtml(slot.p.name)}</div>
+                    <div class="font-display text-lg sm:text-2xl text-yellow-300 mb-2">${slot.p.score} pts</div>
+                    <div class="podium-block w-full ${slot.height} rounded-t-2xl bg-gradient-to-b ${slot.color} flex items-center justify-center">
+                        <span class="font-display text-4xl sm:text-5xl text-white/90 drop-shadow">${slot.rank}º</span>
+                    </div>
+                `;
+                stage.appendChild(col);
+            });
+
+            const extra = document.getElementById('podium-extra');
+            if (sorted[3]) {
+                extra.textContent = `4º puesto: ${sorted[3].name} (${sorted[3].score} pts)`;
+            } else {
+                extra.textContent = '';
+            }
+
+            showScreen('screen-podium');
+            spawnConfetti(140, 'gold');
+            if (celebrationInterval) clearInterval(celebrationInterval);
+            celebrationInterval = setInterval(() => {
+                const pod = document.getElementById('screen-podium');
+                if (pod && !pod.classList.contains('hidden')) {
+                    spawnConfetti(55, 'gold');
+                }
+            }, 2400);
+        }
+
+        window.setPlayerCount = setPlayerCount;
+        window.openRulesModal = openRulesModal;
+        window.closeRulesModal = closeRulesModal;
+        window.startGame = startGame;
+        window.confirmReturnHome = confirmReturnHome;
+        window.resetToHome = resetToHome;
+        window.shuffleBoard = shuffleBoard;
+        window.applyScore = applyScore;
+        window.openQuestionModal = openQuestionModal;
+        window.swapQuestion = swapQuestion;
+        window.loadDynamicItunesTrack = loadDynamicItunesTrack;
+        window.toggleCustomEditor = toggleCustomEditor;
+        window.saveCustomQuestion = saveCustomQuestion;
+        window.toggleAnswer = toggleAnswer;
+        window.runCountdown = runCountdown;
+        window.resolveQuestion = resolveQuestion;
+        window.skipQuestion = skipQuestion;
+        window.closeQuestionModal = closeQuestionModal;
+        window.playMysteryMelody = playMysteryMelody;
+        window.toggleSongPreview = toggleSongPreview;
+        window.seekSongPreview = seekSongPreview;
+        window.setSongVolume = setSongVolume;
+        window.toggleAudio = toggleAudio;
+        window.showPodium = showPodium;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            resizeCanvas();
+            createFloatingBills();
+            setPlayerCount(3);
+        });
+    </script>
+</body>
+</html>
